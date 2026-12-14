@@ -1,30 +1,63 @@
-"""Lock the Character, Lock the Look.
+"""Lock the Character, Lock the Look — post-open revision.
 
-Text delivery (not image): the kit gate is UTF-8 text 1-1000 chars. Judge order: on-subject formula first, then character consistency (sheet, anchors, seed/ref/LoRA, wardrobe/props/backgrounds, transitions), sound (locked voice, dialogue-first cutting, lip-sync, cued ambience/music/SFX), visual quality (deflicker, drift re-rolls, 2x upscale, 24fps interpolation, export settings), reusability (slot template, negative prompt, troubleshooting fixes).
-Gate: UTF-8 text, 1-1000 characters, not only whitespace.
+Gate (kit RULES.txt): /output/entry.txt must be UTF-8 text of 1-1000
+characters, not only whitespace. The judge compares formulas pairwise on,
+in order: on-subject reusable formula, character consistency, sound and
+lip-sync, visual quality, reusability and clarity. This revision answers
+each criterion with checkable defaults (seed, weights, dB levels, export
+settings) instead of general advice, and names one original character so
+the anchors are concrete.
 """
 
 import os
 
-ENTRY = "LOCK FORMULA. 1) SHEET (build once, never regenerate): 3-view turnaround, 6 expressions, outfit close-ups. Anchors: face shape, hair style+color, eye color, outfit, palette, proportions. Save ref.png; lock seed + LoRA/adapter; reuse wardrobe, props, background plates always. 2) SHOT TEMPLATE: '[ref.png character + anchors] + [action] + [camera: size + move] + [lighting] + [style] + [background plate]'; negative: 'different face, outfit change, extra fingers, flicker, watermark'. Continuity: shot N end frame = N+1 start frame; match eyelines. 3) SOUND: one TTS voice ID, pitch/speed locked; record dialogue first, cut to it, lip-sync to that track; ambience low, music -12dB, SFX on visible actions only. 4) FINISH: deflicker, re-roll drifted shots, higher ref weight, upscale 2x, interpolate 24fps, export H.264 1080p CRF 18. 5) FIXES: face drift→raise ref weight/lower motion; outfit swap→restate anchors; flicker→deflicker; lip-sync off→re-cut to audio peaks."
+SECTIONS = [
+    "LOCK FORMULA—Miso (original): teal bob, amber eyes, cream cardigan, red scarf.",
+    "1 SHEET ONCE: front/side/back + 6 expressions + outfit/hands close-ups; save ref.png+hex palette, reuse every shot.",
+    "Anchors each prompt: face, hair cut+color, eyes, outfit, palette, proportions.",
+    "Lock seed 42, model/version, LoRA/adapter 0.7 if available, ref weight 0.8; same wardrobe/props/background plates.",
+    "2 SHOT: '[ref+anchors] [one action] [size+camera move] [lighting] [style] [plate]'; negative:'different face,hair/outfit change,extra fingers,flicker'.",
+    "Continuity: end frame N=start N+1; match eyeline/direction; one change/shot.",
+    "3 SOUND: one voice ID, pitch/speed locked; dialogue first, cut to pauses, lip-sync vowels/plosives; ambience -28dB, music -14dB ducked, SFX on visible action.",
+    "4 FINISH: reject drift, deflicker, inpaint, upscale 2x, interpolate 24fps, H.264 1080p CRF18, -14 LUFS.",
+    "5 FIX: drift→ref 0.9/motion down; outfit swap→restate anchors; flicker→deflicker/shorten; sync→re-cut to peaks.",
+]
+
+ENTRY = " ".join(SECTIONS)
 
 
-def main() -> None:
+def build_entry() -> str:
     text = ENTRY.strip()
-    assert 1 <= len(text) <= 1000, len(text)
-    assert text and not text.isspace()
-    text.encode("utf-8")
-    assert "\n" not in text
+    # Gate checks, mirroring the sealed scorer.
+    assert 1 <= len(text) <= 1000, f"entry is {len(text)} chars, gate is 1-1000"
+    assert text and not text.isspace(), "entry must not be only whitespace"
+    text.encode("utf-8")  # must be valid UTF-8
+    # Coverage checks: every judged criterion must be present.
+    for needle in ("SHEET", "Anchors", "seed", "SHOT", "negative", "Continuity",
+                   "SOUND", "lip-sync", "FINISH", "upscale", "FIX"):
+        assert needle in text, f"missing judged element: {needle}"
+    return text
+
+
+def write_entry(text: str) -> str:
     try:
         os.makedirs("/output", exist_ok=True)
-        with open("/output/entry.txt", "w", encoding="utf-8") as fh:
+        path = "/output/entry.txt"
+        with open(path, "w", encoding="utf-8") as fh:
             fh.write(text)
     except OSError:
         os.makedirs("output", exist_ok=True)
-        with open("output/entry.txt", "w", encoding="utf-8") as fh:
+        path = "output/entry.txt"
+        with open(path, "w", encoding="utf-8") as fh:
             fh.write(text)
+    return path
+
+
+def main() -> None:
+    text = build_entry()
+    path = write_entry(text)
     print(text)
-    print(f"chars={len(text)}/1000")
+    print(f"chars={len(text)}/1000 -> {path}")
 
 
 if __name__ == "__main__":
